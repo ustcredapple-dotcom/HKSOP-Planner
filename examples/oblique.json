@@ -1,0 +1,26 @@
+{
+  "requirements": {
+    "axes": [{
+      "id": "oblique",
+      "direction": [0, -0.846843565627743, 0.531842058655472],
+      "retro": true,
+      "channels": [
+        {"wavelength_nm": 399, "radius_mm": 6},
+        {"wavelength_nm": 556, "radius_mm": 5}
+      ]
+    }]
+  },
+  "frame": {
+    "sample_origin_mm":[750,837.35,411],
+    "boards": [
+      {"id":"lower", "center_mm":[1050,1263.35,87], "normal":[0,0,1], "u":[-1,0,0],
+       "size_mm":[400,400,14], "sides":["front"]},
+      {"id":"upper", "center_mm":[750,550,607], "normal":[0,0,1], "u":[1,0,0],
+       "size_mm":[240,240,14], "sides":["front","back"]}
+    ],
+    "mounts": {
+      "lower":{"heights_mm":[62.5],"max_overhang_mm":110},
+      "upper":{"heights_mm":[52.21576]}
+    }
+  }
+}

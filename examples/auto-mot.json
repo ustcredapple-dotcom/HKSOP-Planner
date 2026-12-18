@@ -1,0 +1,17 @@
+{
+  "mot": {
+    "channels":[{"wavelength_nm":399,"radius_mm":3}],
+    "tolerance_deg":8,
+    "axes":[
+      {"id":"east","direction":[1,0,0],"about":[0,-1,0]},
+      {"id":"north","direction":[0,1,0]},
+      {"id":"up","direction":[0,0,1]}
+    ]
+  },
+  "frame":{
+    "stock":[{"size_mm":[180,150,12],"sides":["front"]}],
+    "obstacles":[{"id":"offset_coil","kind":"coil","axis":[1,0,0],
+      "center_mm":[-110,0,-20],"inner_radius_mm":16,"outer_radius_mm":38,"thickness_mm":8}]
+  },
+  "settings":{"min_distance_mm":125}
+}

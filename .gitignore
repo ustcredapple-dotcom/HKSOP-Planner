@@ -1,0 +1,12 @@
+/PROJECT_LOG.md
+/.venv*/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ruff_cache/
+.pytest_cache/
+.DS_Store
+/build/
+/dist/
+/out/
+/private/

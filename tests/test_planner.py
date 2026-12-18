@@ -113,7 +113,7 @@ class Integration(unittest.TestCase):
     def test_vertical_stock_and_finite_budget(self):
         req = example()
         req["frame"] = {
-            "stock": [{"normals": [[1, 0, 0]], "size_mm": [180, 150, 12], "sides": ["back"]}]
+            "stock": [{"normals": [[1, 0, 0]], "size_mm": [200, 150, 12], "sides": ["back"]}]
         }
         result = plan(req)
         self.assertEqual(result["status"], "candidate")

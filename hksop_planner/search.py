@@ -2,13 +2,15 @@
 
 from collections import Counter
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from .adapters import ZERO, Job, placements
 from .geometry import scale
+from .grid import MIN_POST_MM, anchors, face_grid, hole, physical_key, standard
 from .intent import candidates, document
 from .layer import handoff
 from .scene import Scene, board_data
+from .supports import allocate
 from .transfer import transfer
 
 
@@ -74,17 +76,77 @@ class Search:
             if self.free_board(new, boards, chosen):
                 yield new, boards + [new]
 
+    def anchored(self, board, option, chosen):
+        face = option.face
+        if not board.standard_grid:
+            # A previously built board of unknown pattern remains geometry only.
+            yield replace(option, adapter={**option.adapter, "hole_ij": None})
+            return
+        used = {
+            physical_key(o.face, o.adapter["hole_ij"])
+            for o in chosen
+            if o.face.board_id == board.id
+        }
+        foot = option.adapter["mount_local_mm"]
+        found = False
+        for idx in anchors(face, foot, self.scene.settings.foot_mm / 2):
+            if physical_key(face, idx) in used:
+                self.reject("occupied_hole:" + board.id)
+                continue
+            found = True
+            local = hole(face, idx)
+            # The screw is inside the foot. Never snap the optical center to a screw.
+            yield replace(
+                option,
+                adapter={
+                    **option.adapter,
+                    "hole_ij": idx,
+                    "hole_local_mm": local,
+                    "hole_mm": face.world(local),
+                    "thread": "M6",
+                },
+            )
+        if not found:
+            self.reject("no_free_M6_hole:" + board.id)
+
     def assign(self, remaining, boards, chosen):
-        if not remaining:
-            return boards, chosen
+        cfg = self.scene.settings
+        # Discard an impossible partial frame before enumerating later axes.
+        # Reallocate from scratch on each extension so choices stay movable.
+        if chosen:
+            if remaining:
+                latest = chosen[-1]
+                box = boards[-1].box
+                for nxt in remaining:
+                    ray = (ZERO, scale(nxt.ray, cfg.min_distance_mm), nxt.radius + cfg.clearance_mm)
+                    if latest.body.blocks(*ray) or (not self.scene.boards and box.blocks(*ray)):
+                        self.reject("blocks_required_segment:" + nxt.id)
+                        return None
+            supports = allocate(
+                boards,
+                chosen,
+                self.scene.obstacles,
+                self.scene.supports,
+                not self.scene.boards,
+                cfg.support_diameter_mm,
+                cfg.support_length_mm,
+                self.reject,
+            )
+            if supports is None:
+                return None
+            if not remaining:
+                return boards, chosen, supports
         job = remaining[0]
         for b, active in self.hosts(job, boards, chosen):
             mount = self.scene.mounts.get(b.id, self.scene.default)
             for face in b.faces():
                 self.tick()
-                for option in placements(face, job, mount, self.scene.settings, self.reject):
+                for raw in placements(face, job, mount, cfg, self.reject):
                     self.tick()
-                    if self.free(option, active, chosen):
+                    if not self.free(raw, active, chosen):
+                        continue
+                    for option in self.anchored(b, raw, chosen):
+                        self.tick()
                         result = self.assign(remaining[1:], active, chosen + [option])
                         if result:
                             return result
@@ -135,7 +197,8 @@ def solve(requirements, frame, settings):
         "rejected": dict(search.reasons),
     }
     out = {
-        "format": "HKSOP-Planner/0.1",
+        "format": "HKSOP-Planner/0.2",
+        "engineering_standard": {"grid": standard(), "min_support_diameter_mm": MIN_POST_MM},
         "sample": sample,
         "diagnostics": diagnostics,
         "settings": asdict(scene.settings),
@@ -152,7 +215,7 @@ def solve(requirements, frame, settings):
             else "no_accepted_directions"
         )
         return dict(out, status="unknown", reason=reason)
-    score, report, boards, opts = result
+    score, report, boards, opts, supports = result
     ports = [o.port for o in opts if o.port]
     # Keep the original intent intact. Freeze a second native graph for replay.
     selected_sample = deepcopy(sample)
@@ -167,20 +230,35 @@ def solve(requirements, frame, settings):
             "side": o.face.side,
             "envelope_mm": o.adapter["envelope_mm"],
             "segments_mm": o.beams,
+            "hole_ij": o.adapter["hole_ij"],
         }
         for o in opts
     ]
     layer["boards"] = [board_data(b) for b in boards]
+    layer["engineering_standard"] = out["engineering_standard"]
+    layer["supports"] = supports
+    layer["grid_unconfirmed"] = [b.id for b in boards if not b.standard_grid]
+    layer["supports_unconfirmed"] = [
+        b.id for b in boards if not any(p["board_id"] == b.id for p in supports)
+    ]
     # Boards/obstacles in replay_frame are already sample-centered.
     out["replay_frame"] = {
         "boards": layer["boards"],
+        "supports": [
+            {key: p[key] for key in ("board_id", "side", "ij", "diameter_mm", "length_mm")}
+            for p in supports
+        ],
         "obstacles": scene.keepouts,
         "default_mount": asdict(scene.default),
         "mounts": {k: asdict(v) for k, v in scene.mounts.items()},
     }
     layer["obstacles"] = out["obstacles"]
     layer["sample_origin_mm"] = scene.sample_origin
-    layer["faces"] = [asdict(f) for b in boards for f in b.faces()]
+    layer["faces"] = [
+        {**asdict(f), "grid": face_grid(f) if b.standard_grid else None}
+        for b in boards
+        for f in b.faces()
+    ]
     adapters = [o.adapter for o in opts]
     faces = {o.adapter["id"]: asdict(o.face) for o in opts}
     layer["adapters"] = adapters
@@ -206,7 +284,10 @@ def solve(requirements, frame, settings):
         adapters=adapters,
         layer=layer,
         pending=[
-            "mount_holes_and_supports",
+            *(["existing_board_grid"] if layer["grid_unconfirmed"] else []),
+            *(["existing_frame_supports"] if layer["supports_unconfirmed"] else []),
+            "post_far_end_anchorage_and_stiffness",
+            "mount_fasteners_and_thread_depth",
             "component_selection",
             "windows_and_calibration",
             "power_and_polarization_transfer",

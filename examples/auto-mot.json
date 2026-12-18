@@ -9,7 +9,7 @@
     ]
   },
   "frame":{
-    "stock":[{"size_mm":[180,150,12],"sides":["front"]}],
+    "stock":[{"size_mm":[200,150,12],"sides":["front"]}],
     "obstacles":[{"id":"offset_coil","kind":"coil","axis":[1,0,0],
       "center_mm":[-110,0,-20],"inner_radius_mm":16,"outer_radius_mm":38,"thickness_mm":8}]
   },

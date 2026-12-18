@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from itertools import pairwise
 from math import hypot, isfinite, sqrt
 
+from .grid import standard, validate_grid
+
 Vec = tuple[float, float, float]
 
 # Native layout requires a receiver diameter of at least 1e-7 mm.
@@ -154,11 +156,15 @@ class Board:
     u: Vec
     size: Vec
     sides: tuple[str, ...]
+    standard_grid: bool = False
 
     @classmethod
     def from_dict(cls, d) -> "Board":
-        _fields(d, "id center_mm normal u size_mm sides")
-        return cls(d["id"], d["center_mm"], d["normal"], d["u"], d["size_mm"], d["sides"])
+        has_grid = isinstance(d, dict) and "grid" in d
+        _fields(d, "id center_mm normal u size_mm sides" + (" grid" if has_grid else ""))
+        if has_grid and d["grid"] != standard():
+            raise ValueError("unsupported mounting grid: expected M6, pitch 25, edge 12.5 mm")
+        return cls(d["id"], d["center_mm"], d["normal"], d["u"], d["size_mm"], d["sides"], has_grid)
 
     def __post_init__(self):
         object.__setattr__(self, "center", vec(self.center))
@@ -167,6 +173,8 @@ class Board:
         object.__setattr__(self, "size", vec(self.size))
         if dot(self.normal, self.u) != 0:
             raise ValueError("u must be perpendicular to normal")
+        if self.standard_grid:
+            validate_grid(standard(), self.size)
         if min(self.size) <= 0:
             raise ValueError("board dimensions must be positive")
         if (

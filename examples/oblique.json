@@ -14,9 +14,9 @@
     "sample_origin_mm":[750,837.35,411],
     "boards": [
       {"id":"lower", "center_mm":[1050,1263.35,87], "normal":[0,0,1], "u":[-1,0,0],
-       "size_mm":[400,400,14], "sides":["front"]},
+       "size_mm":[400,400,14], "grid":{"thread":"M6","edge_mm":12.5,"pitch_mm":25}, "sides":["front"]},
       {"id":"upper", "center_mm":[750,550,607], "normal":[0,0,1], "u":[1,0,0],
-       "size_mm":[240,240,14], "sides":["front","back"]}
+       "size_mm":[250,250,14], "grid":{"thread":"M6","edge_mm":12.5,"pitch_mm":25}, "sides":["front","back"]}
     ],
     "mounts": {
       "lower":{"heights_mm":[62.5],"max_overhang_mm":110},

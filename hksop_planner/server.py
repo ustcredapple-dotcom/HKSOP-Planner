@@ -50,7 +50,9 @@ def plan_frame(request: dict) -> dict[str, Any]:
     """Plan sample requirements through terminal adapters. Same input as sample_intent,
     or sample=<canonical sample graph>. Optional frame.boards each need id, center_mm,
     normal, u (signed Cartesian), size_mm [w,d,t], sides [front and/or back].
-    No boards means design from stock. Register every known frame.obstacles entry,
+    Declare grid {thread:M6,pitch_mm:25,edge_mm:12.5} on standard fixed boards.
+    Without boards, design from stock with widths and depths divisible by 25.
+    Frame posts have diameter >=38 mm. Register every known frame.obstacles entry,
     kind box (id,min_mm,max_mm) or coil (id,center_mm,axis,inner_radius_mm,
     outer_radius_mm,thickness_mm). Read /layer or /layer/ports/0/intent with read_plan."""
     result = plan(request)
@@ -62,6 +64,9 @@ def plan_frame(request: dict) -> dict[str, Any]:
         "diagnostics": result["diagnostics"],
         "angles": result.get("selection", {}).get("angles", []),
         "frame_mode": result["frame_mode"],
+        "engineering_standard": result["engineering_standard"],
+        "support_count": len(result.get("layer", {}).get("supports", [])),
+        "grid_unconfirmed": result.get("layer", {}).get("grid_unconfirmed", []),
         "pending": result.get("pending", []),
         "ports": [
             {

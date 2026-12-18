@@ -1,10 +1,15 @@
 import json
 import unittest
+from pathlib import Path
 
 from hksop_planner.geometry import Board
 from hksop_planner.grid import anchors, counts, hole, physical_key, standard
 from hksop_planner.planner import plan
-from tests.test_planner import example
+
+
+def example(name="oblique"):
+    path = Path(__file__).resolve().parents[1] / "examples" / (name + ".json")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 class GridTest(unittest.TestCase):
